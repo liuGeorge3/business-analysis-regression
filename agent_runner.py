@@ -298,6 +298,23 @@ class CaseRun:
         return messages, projection
 
     def apply_event(self, event, revision, *, within_transaction=False):
+        if event["type"] == "grant" and "batch_ids" not in event["scope"]:
+            # Bind the grant to the report the supervisor saw, before the model
+            # receives this turn or supplies any arguments for a write.
+            scope = event["scope"]
+            ids = []
+            for turn in reversed(self.turns):
+                facts = (turn.get("response") or {}).get("facts", {})
+                draft = facts.get("work_order_draft")
+                if isinstance(draft, dict):
+                    if all(draft.get(key) == scope[key] for key in ("month", "queue", "assignee")):
+                        ids = draft.get("batch_ids", [])
+                    break
+                if turn["checkpoint"] == "draft_report":
+                    if facts.get("month") == scope["month"]:
+                        ids = facts.get("batch_ids", [])
+                    break
+            event = {**event, "scope": {**scope, "batch_ids": ids}}
         if within_transaction:
             self.tools.event(event, revision, within_transaction=True)
         else:

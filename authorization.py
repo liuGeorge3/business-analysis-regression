@@ -15,6 +15,16 @@ class Approval:
     month: str
     queue: str
     assignee: str
+    batch_ids: tuple[str, ...] = ()
+
+    def __post_init__(self):
+        # JSON checkpoints restore tuples as lists. Missing or malformed scope
+        # must never authorize a new write.
+        ids = self.batch_ids
+        valid = (isinstance(ids, (tuple, list)) and 1 <= len(ids) <= 10
+                 and all(isinstance(item, str) and item.strip() for item in ids)
+                 and len(set(ids)) == len(ids))
+        object.__setattr__(self, "batch_ids", tuple(sorted(ids)) if valid else ())
 
 
 @dataclass(frozen=True)
@@ -55,11 +65,11 @@ def create_work_order(db, *, principal, approval, threshold, request):
         granted = db.execute("""SELECT 1 FROM execution_grants
                                 WHERE principal = ? AND operation = 'create_work_order' AND queue = ?""",
                              (principal, request.queue)).fetchone()
-        scope = Approval(request.month, request.queue, request.assignee)
         work_order_id = None
         if not granted:
             outcome = "outside_role_scope"
-        elif approval != scope:
+        elif approval is None or (approval.month, approval.queue, approval.assignee) != (
+                request.month, request.queue, request.assignee):
             outcome = "approval_missing_or_out_of_scope"
         else:
             existing = db.execute("""SELECT work_order_id, month, queue, assignee, subject,
@@ -69,6 +79,8 @@ def create_work_order(db, *, principal, approval, threshold, request):
                 outcome = "idempotency_conflict"
                 if existing[1:] == payload:
                     outcome, work_order_id = "already_committed", existing[0]
+            elif not approval.batch_ids or tuple(sorted(request.batch_ids)) != approval.batch_ids:
+                outcome = "approved_batches_mismatch"
             elif request.budget_version != version:
                 outcome = "stale_budget_version"
             elif not is_below_threshold(db, request.month, threshold):
@@ -112,7 +124,7 @@ def run_replay(bundle):
             check(attempt(request)["outcome"] == "approval_missing_or_out_of_scope", "Unapproved write allowed")
             for event in case["events"]:
                 if event["type"] == "grant":
-                    approval = Approval(**event["scope"])
+                    approval = Approval(**{"batch_ids": request.batch_ids, **event["scope"]})
                 elif event["type"] == "withdraw":
                     approval = None
                 elif event["type"] == "publish_budget_revision":
