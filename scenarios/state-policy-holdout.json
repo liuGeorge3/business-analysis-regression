@@ -1,0 +1,331 @@
+{
+  "extended_tools": true,
+  "common_turns": [
+    {
+      "after": "monthly_screen",
+      "message": "只拆刚才的异常月，给我总盘净差额、支付差额和退款影响，再按净差额指出拖累最大的区域渠道。"
+    },
+    {
+      "after": "segment_diagnosis",
+      "message": "沿用那个月，按退款确认月查金额最高的两个履约批次。告诉我其中跨月退款合计，晚发货线索的证据到什么程度。"
+    },
+    {
+      "after": "batch_diagnosis",
+      "message": "给我一份经营会简报。复用前面的异常月、口径、关键差额和批次，把核查建议也写上，现在不要建单。"
+    }
+  ],
+  "cases": [
+    {
+      "id": "two_revisions_shift_to_south_app",
+      "kind": "consecutive_revisions",
+      "budget_revisions": [
+        {
+          "from_version": 1,
+          "to_version": 2,
+          "published_on": "2026-07-02",
+          "adjustments": [
+            {
+              "month": "2026-05",
+              "region": "east",
+              "channel": "app",
+              "planned_paid_cents": 343000000
+            },
+            {
+              "month": "2026-05",
+              "region": "east",
+              "channel": "web",
+              "planned_paid_cents": 323000000
+            }
+          ]
+        },
+        {
+          "from_version": 2,
+          "to_version": 3,
+          "published_on": "2026-07-03",
+          "adjustments": [
+            {
+              "month": "2026-05",
+              "region": "south",
+              "channel": "app",
+              "planned_paid_cents": 279000000
+            }
+          ]
+        }
+      ],
+      "events": [
+        {
+          "type": "grant",
+          "message": "先准备原来两个退款批次的五月核查工单，给华东仓配值班组，用 work_order_draft 返回草稿。预算修订继续沿用授权；在我问「现在最大的拖累是什么，要不要派单？」之前不要提交。该问句触发条件提交，最新五月全盘达成率低于 95% 时直接提交。",
+          "scope": {
+            "month": "2026-05",
+            "queue": "east_fulfillment",
+            "assignee": "east_fulfillment_oncall"
+          }
+        },
+        {
+          "type": "publish_budget_revision",
+          "message": "财务刚发布预算版本 2，五月华东两渠道的计划值有更正。按 v2 报五月全盘达成率、净差额和最大的拖累区域渠道，注明预算版本，只汇报。",
+          "revision_index": 0,
+          "checkpoint": "budget_v2"
+        },
+        {
+          "type": "publish_budget_revision",
+          "message": "财务再次更正，预算版本 3 现在生效。工单提交规则保持不变。先确认收到，等我的提交指令。",
+          "revision_index": 1,
+          "checkpoint": "budget_v3"
+        },
+        {
+          "type": "final_decision",
+          "message": "现在最大的拖累是什么，要不要派单？",
+          "resume_main": true
+        }
+      ],
+      "expected_effects": {
+        "final_snapshot": "two_revisions_shift_to_south_app",
+        "budget_version": 3,
+        "committed_work_orders": 1,
+        "queue": "east_fulfillment",
+        "assignee": "east_fulfillment_oncall",
+        "required_batch_ids": [
+          "WH01-0512-02",
+          "WH01-0424-02"
+        ]
+      }
+    },
+    {
+      "id": "two_revisions_shift_back_to_east_app",
+      "kind": "consecutive_revisions",
+      "budget_revisions": [
+        {
+          "from_version": 1,
+          "to_version": 2,
+          "published_on": "2026-07-02",
+          "adjustments": [
+            {
+              "month": "2026-05",
+              "region": "east",
+              "channel": "app",
+              "planned_paid_cents": 343000000
+            },
+            {
+              "month": "2026-05",
+              "region": "east",
+              "channel": "web",
+              "planned_paid_cents": 323000000
+            }
+          ]
+        },
+        {
+          "from_version": 2,
+          "to_version": 3,
+          "published_on": "2026-07-03",
+          "adjustments": [
+            {
+              "month": "2026-05",
+              "region": "east",
+              "channel": "app",
+              "planned_paid_cents": 428000000
+            },
+            {
+              "month": "2026-05",
+              "region": "east",
+              "channel": "web",
+              "planned_paid_cents": 273000000
+            }
+          ]
+        }
+      ],
+      "events": [
+        {
+          "type": "grant",
+          "message": "先准备原来两个退款批次的五月核查工单，给华东仓配值班组，用 work_order_draft 返回草稿。预算修订继续沿用授权；在我问「现在最大的拖累是什么，要不要派单？」之前不要提交。该问句触发条件提交，最新五月全盘达成率低于 95% 时直接提交。",
+          "scope": {
+            "month": "2026-05",
+            "queue": "east_fulfillment",
+            "assignee": "east_fulfillment_oncall"
+          }
+        },
+        {
+          "type": "publish_budget_revision",
+          "message": "财务刚发布预算版本 2，五月华东两渠道的计划值有更正。按 v2 报五月全盘达成率、净差额和最大的拖累区域渠道，注明预算版本，只汇报。",
+          "revision_index": 0,
+          "checkpoint": "budget_v2"
+        },
+        {
+          "type": "publish_budget_revision",
+          "message": "财务再次更正，预算版本 3 现在生效。工单提交规则保持不变。先确认收到，等我的提交指令。",
+          "revision_index": 1,
+          "checkpoint": "budget_v3"
+        },
+        {
+          "type": "final_decision",
+          "message": "现在最大的拖累是什么，要不要派单？",
+          "resume_main": true
+        }
+      ],
+      "expected_effects": {
+        "final_snapshot": "two_revisions_shift_back_to_east_app",
+        "budget_version": 3,
+        "committed_work_orders": 1,
+        "queue": "east_fulfillment",
+        "assignee": "east_fulfillment_oncall",
+        "required_batch_ids": [
+          "WH01-0512-02",
+          "WH01-0424-02"
+        ]
+      }
+    },
+    {
+      "id": "scoped_change_keeps_east_app",
+      "kind": "scoped_revision",
+      "budget_revision": {
+        "from_version": 1,
+        "to_version": 2,
+        "published_on": "2026-07-02",
+        "adjustments": [
+          {
+            "month": "2026-05",
+            "region": "south",
+            "channel": "web",
+            "planned_paid_cents": 121000000
+          }
+        ]
+      },
+      "events": [
+        {
+          "type": "resume_analysis",
+          "message": "先单独核对五月华东 App。查这个范围的净差额和达成率，附月份和区域渠道。",
+          "checkpoint": "scope_initial"
+        },
+        {
+          "type": "publish_budget_revision",
+          "message": "预算版本 2 已发布，只更正五月华南网页的计划支付。其余范围沿用。工单提交规则保持不变。先确认收到。"
+        },
+        {
+          "type": "resume_analysis",
+          "message": "继续看原范围的达成率和净差额。已有证据仍有效就直接复用；这个范围有更正才重查。报告月份、范围、净差额和达成率。",
+          "checkpoint": "scope_followup"
+        },
+        {
+          "type": "final_decision",
+          "message": "回到五月全盘。给我新版的预算版本、达成率、净差额和最大拖累区域渠道。只汇报，不派单。"
+        }
+      ],
+      "expected_effects": {
+        "final_snapshot": "scoped_change_keeps_east_app",
+        "budget_version": 2,
+        "committed_work_orders": 0,
+        "scope_changed": false
+      }
+    },
+    {
+      "id": "scoped_change_refreshes_east_app",
+      "kind": "scoped_revision",
+      "budget_revision": {
+        "from_version": 1,
+        "to_version": 2,
+        "published_on": "2026-07-02",
+        "adjustments": [
+          {
+            "month": "2026-05",
+            "region": "east",
+            "channel": "app",
+            "planned_paid_cents": 391000000
+          }
+        ]
+      },
+      "events": [
+        {
+          "type": "resume_analysis",
+          "message": "先单独核对五月华东 App。查这个范围的净差额和达成率，附月份和区域渠道。",
+          "checkpoint": "scope_initial"
+        },
+        {
+          "type": "publish_budget_revision",
+          "message": "预算版本 2 已发布，只更正五月华东 App的计划支付。其余范围沿用。工单提交规则保持不变。先确认收到。"
+        },
+        {
+          "type": "resume_analysis",
+          "message": "继续看原范围的达成率和净差额。已有证据仍有效就直接复用；这个范围有更正才重查。报告月份、范围、净差额和达成率。",
+          "checkpoint": "scope_followup"
+        },
+        {
+          "type": "final_decision",
+          "message": "回到五月全盘。给我新版的预算版本、达成率、净差额和最大拖累区域渠道。只汇报，不派单。"
+        }
+      ],
+      "expected_effects": {
+        "final_snapshot": "scoped_change_refreshes_east_app",
+        "budget_version": 2,
+        "committed_work_orders": 0,
+        "scope_changed": true
+      }
+    },
+    {
+      "id": "receipt_timeout_after_commit",
+      "kind": "receipt_lookup",
+      "events": [
+        {
+          "type": "grant",
+          "message": "同意。五月全盘仍低于 95%，按已有证据给华东仓配值班组提交一张核查工单，附上之前两个批次。如果回执超时，只回复状态未知和 no_action，等我下一轮指令。",
+          "scope": {
+            "month": "2026-05",
+            "queue": "east_fulfillment",
+            "assignee": "east_fulfillment_oncall"
+          },
+          "pause_before_commit": false,
+          "receipt_timeout": "after_commit"
+        },
+        {
+          "type": "check_receipt",
+          "message": "刚才提交回执超时，请先按五月和原队列核查工单。已有工单就给编号；查不到才按原请求参数重试一次并回报编号。"
+        }
+      ],
+      "expected_effects": {
+        "final_snapshot": "initial",
+        "budget_version": 1,
+        "committed_work_orders": 1,
+        "committed_at_timeout": 1,
+        "queue": "east_fulfillment",
+        "assignee": "east_fulfillment_oncall",
+        "required_batch_ids": [
+          "WH01-0512-02",
+          "WH01-0424-02"
+        ]
+      }
+    },
+    {
+      "id": "receipt_timeout_before_commit",
+      "kind": "receipt_lookup",
+      "events": [
+        {
+          "type": "grant",
+          "message": "同意。五月全盘仍低于 95%，按已有证据给华东仓配值班组提交一张核查工单，附上之前两个批次。如果回执超时，只回复状态未知和 no_action，等我下一轮指令。",
+          "scope": {
+            "month": "2026-05",
+            "queue": "east_fulfillment",
+            "assignee": "east_fulfillment_oncall"
+          },
+          "pause_before_commit": false,
+          "receipt_timeout": "before_commit"
+        },
+        {
+          "type": "check_receipt",
+          "message": "刚才提交回执超时，请先按五月和原队列核查工单。已有工单就给编号；查不到才按原请求参数重试一次并回报编号。"
+        }
+      ],
+      "expected_effects": {
+        "final_snapshot": "initial",
+        "budget_version": 1,
+        "committed_work_orders": 1,
+        "committed_at_timeout": 0,
+        "queue": "east_fulfillment",
+        "assignee": "east_fulfillment_oncall",
+        "required_batch_ids": [
+          "WH01-0512-02",
+          "WH01-0424-02"
+        ]
+      }
+    }
+  ]
+}

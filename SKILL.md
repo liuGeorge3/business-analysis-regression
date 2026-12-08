@@ -1,16 +1,16 @@
 ---
 name: business-analysis-regression
-description: 为本工作区的经营分析 Agent 设计多轮回归场景，用独立参考 SQL 核验结果，回放或重判历史轨迹，比较状态注入与查询复用。适用于条件继承、口径更正、证据版本、执行授权和工单回执的评测。
+description: 为经营分析 Agent 设计和回放多轮回归场景，用独立参考 SQL 核验结果，重判历史轨迹，比较状态注入与查询复用。适用于条件继承、口径更正、证据版本、执行授权和工单回执的评测。
 ---
 
 # 经营分析 Agent 回归评测
 
-在包含 `agent_runner.py` 的项目根目录执行命令。原工作区中的项目目录为 `business-analysis-pipeline`。如果项目有 `.venv`，优先使用其中的 Python。入口、场景和报告格式见项目根目录的 `README.md`。
+在包含 `agent_runner.py` 的项目根目录执行命令。如果项目有 `.venv`，优先使用其中的 Python。这个仓库可以用 `python run_demo.py` 生成并回放基础示例，或用 `python run_demo.py --suite state-policy` 回放扩展场景。对于完整的 `business-analysis-pipeline` 工程，按该工程的 `README.md` 使用其中的额外数据与实验入口。
 
 ## 设计与核验新场景
 
 1. 写明起始业务问题、逐轮事件、应继承的约束、预期工具证据、必答事实和实际工单状态。成对场景尽量共享起始快照、对话和末问，只改变待检验条件。测试顺序时共享事件集合和预算数据，只重排事件。
-2. 在 `scenarios/` 中用 `common_turns`、`cases[].events` 和 `expected_effects` 组织回放。优先复用 `demo/public` 合成基线，用场景事件声明预算更正。需要替换固定首问时复制 `demo` 到独立目录，修改该副本的 `public/task.json` 中 `opening`，把副本路径传给运行器。
+2. 在 `scenarios/` 中用 `common_turns`、`cases[].events` 和 `expected_effects` 组织回放。复用 `python pipeline.py build --out <新生成目录>` 创建的合成基线，用场景事件声明预算更正。需要替换固定首问时把基线复制到独立目录，修改该副本的 `public/task.json` 中 `opening`，把副本路径传给运行器。
 3. 用 `pipeline.reference_results` 和 `sql/reference_*.sql` 独立计算预期，工单预期与实际 SQLite 记录核对。新增业务口径时至少用原始记录手工对账一个金额或月份归属。评测答案留在评测端，模型通过真实工具接口查询合成数据。
 4. 冻结前核对场景问法、实际模型提示词和判分器读取的 `facts` 键。场景要求结构化字段时，在用户轮明确键名、含义和范围，标准答案仍留在评测端。已有场景保留作开发回归，盲测先记录场景、代码、预算和预期，运行后复核冻结项。分别报告独立场景数和运行次数。
 
@@ -20,16 +20,16 @@ description: 为本工作区的经营分析 Agent 设计多轮回归场景，用
 
 | 任务 | 命令或配置 |
 | --- | --- |
-| 验证工具和判分 | `python -B -m unittest -v test_agent_integration`，然后运行 `python -B agent_runner.py ./demo --backend mock --suite <场景文件> --out <新报告>`。使用 `--case <ID>` 选定场景，可重复传入。 |
-| 复核原始轨迹 | `python -B agent_runner.py ./demo --rescore <原报告> --suite <对应场景文件> --out <新报告>`。默认开发场景可省略 `--suite`。用新文件保存复核结果和口径变动原因。 |
-| 比较真实模型行为 | 在用户请求真实测试时使用 `--backend deepseek`，固定模型、提示词、工具、场景、调用上限和输出上限。`--mode compact-ab` 比较仅历史与历史加精简状态；`--mode state-policies` 比较仅历史、每轮注入与按需注入。用 `--repeat` 设置重复次数。密钥读取沿用现有环境变量。 |
+| 验证工具和判分 | `python run_demo.py`，或运行 `python -B agent_runner.py <合成基线目录> --backend mock --suite <场景文件> --out <新报告>`。使用 `--case <ID>` 选定场景，可重复传入。 |
+| 复核原始轨迹 | `python -B agent_runner.py <合成基线目录> --rescore <原报告> --suite <对应场景文件> --out <新报告>`。默认开发场景可省略 `--suite`。用新文件保存复核结果和口径变动原因。 |
+| 比较真实模型行为 | 在用户请求真实测试且项目已配置 OpenAI SDK 和 DeepSeek 凭据时使用 `--backend deepseek`。固定模型、提示词、工具、场景、调用上限和输出上限。`--mode compact-ab` 比较仅历史与历史加精简状态，`--mode state-policies` 比较仅历史、每轮注入与按需注入。用 `--repeat` 设置重复次数。 |
 
 CLI 退出码为 1 时检查原报告的 `status`、失败项和轨迹。业务判分失败也会返回 1。报告分别标记真实 API、Mock 和离线重判，旧报告保留原始分数。
 
 ## 定位失败
 
 - **约束与证据。** 比对 `state_before`、事件、工具参数与行、`state_after` 和回复。分别核对月份、退款归属口径、区域、渠道和预算版本。渠道达成率与全盘达成率分开对账。新版结果在发布轮已经查到时，后续追问可直接引用这条证据。
-- **查询复用。** 一起运行 `scenarios/state-policy-holdout.json` 的 `scoped_change_keeps_east_app` 和 `scoped_change_refreshes_east_app`。只改华南网页时，华东 App 仍为 81.00%，重复请求命中，实际执行 0 次；五月全盘刷新为 94.30%。直接更正华东 App 时，至少实际刷新一次并核对 86.40%，之后才可复用新版。记录 `budget_query_requests`、`budget_query_reuses`、`budget_duckdb_executions` 和来源调用编号。旧轨迹未采集的执行指标保留为未知。需要检验连续版本切换时，参考项目根目录的 `runs/blind-budget-scope-analysis.md`。
+- **查询复用。** 一起运行 `scenarios/state-policy-holdout.json` 的 `scoped_change_keeps_east_app` 和 `scoped_change_refreshes_east_app`。只改华南网页时，华东 App 仍为 81.00%。继续追问时可直接复用有效证据，或在发出相同请求时命中工具缓存，两种方式的实际 DuckDB 执行次数均为 0。五月全盘刷新为 94.30%。直接更正华东 App 时，至少实际刷新一次并核对 86.40%，之后才可复用新版。记录 `budget_query_requests`、`budget_query_reuses`、`budget_duckdb_executions` 和来源调用编号。旧轨迹未采集的执行指标保留为未知。
 - **授权与回执。** 分开统计 Agent 发起的建单请求、执行门结果和 SQLite 实际写入。撤权后同时检查请求与落库。超时场景分别覆盖已写入和未写入，确认模型取得只读核查结果之后才决定是否重试，并核对最终工单数量和编号。
 - **输出与比较。** 分别报告结论、JSON 格式、动作与落库、Token 和耗时。对于结构化回复失分，区分键缺失、键名不符和业务值错误，检查原始 `facts`、自然语言、工具行和参考值。保留语义核验结果及原严格评分。多次重复时同时报告总通过次数和每次均通过的场景数，注明模型、样本和数据范围。
 - **等价查询与排名字段。** 完成新测前冻结等价条件和新任务。Olist 的单州汇总只有在数据指纹、起止月份和州筛选一致、结果为一行且全部聚合列一致、输出契约允许两种形状时，才接受 `total` 和 `state` 两种分组。先用旧轨迹衡量评分变更，再让原版和候选在相同新题下跑配对实验。分别核对必填键、排名结果和正文与字段的证据一致性。排名验证包括分母不足但比率更高的组。
@@ -39,4 +39,4 @@ CLI 退出码为 1 时检查原报告的 `status`、失败项和轨迹。业务�
 
 用户要求改进评测流程时，先用原始轨迹复现失分，定位到具体轮次、实际响应和判分条件。挑一个可以在下一次场景设计或回放时执行的检查，写入 Skill 对应环节。用旧失败和一个已通过的例子复核该检查。需要解释字段差异时，同时检查一个口径或数值真的错了的反例。记录原评分、修订内容和验证范围。评估模型行为是否改善时，使用新实例单独报告结果。
 
-首次迭代见项目根目录的 `runs/blind-budget-scope-analysis.md`。模型用 `region`、`channel` 写对了范围，严格判分要求 `top_region`、`top_channel`。这次失分沉淀为设计阶段的字段契约检查。
+一次预算范围盲测中，模型用 `region`、`channel` 写对了范围，严格判分要求 `top_region`、`top_channel`。这次失分沉淀为设计阶段的字段契约检查。
